@@ -1,0 +1,28 @@
+# Dependencies
+node_modules/
+
+# Frontend build output
+frontend/dist/
+
+# Hardhat build output and local-chain artifacts
+blockchain/artifacts/
+blockchain/cache/
+blockchain/types/
+blockchain/coverage/
+blockchain/ignition/deployments/chain-31337/
+
+# Environment files: never commit real values
+.env
+.env.*
+!.env.example
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
