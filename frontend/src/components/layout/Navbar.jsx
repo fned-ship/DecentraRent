@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Link, NavLink } from 'react-router'
-import Button from '../ui/Button.jsx'
+import ConnectButton from '../wallet/ConnectButton.jsx'
 
 const mainLinks = [
   { to: '/', label: 'Home', end: true },
@@ -27,19 +27,11 @@ function Logo() {
           <path d="M16 7 6 15h3v9h14v-9h3L16 7Zm-2 17v-6h4v6h-4Z" fill="#fff" />
         </svg>
       </span>
-      <span className="text-lg font-bold tracking-tight text-slate-900">DecentraRent</span>
+      <span className="hidden text-lg font-bold tracking-tight text-slate-900 sm:inline">DecentraRent</span>
     </Link>
   )
 }
 
-function WalletButton() {
-  // Placeholder: wired to the wallet service in Task 5.
-  return (
-    <Button size="sm" disabled title="Wallet connection is added in Task 5">
-      Connect Wallet
-    </Button>
-  )
-}
 
 export default function Navbar() {
   const [open, setOpen] = useState(false)
@@ -67,7 +59,7 @@ export default function Navbar() {
         </div>
 
         <div className="flex items-center gap-2">
-          <WalletButton />
+          <ConnectButton  />
           <button
             type="button"
             className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden"
