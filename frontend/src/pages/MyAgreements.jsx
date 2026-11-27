@@ -2,8 +2,11 @@ import Container from '../components/ui/Container.jsx'
 import PageHeader from '../components/ui/PageHeader.jsx'
 import EmptyState from '../components/ui/EmptyState.jsx'
 import Card from '../components/ui/Card.jsx'
+import SampleDataNotice from '../components/ui/SampleDataNotice.jsx'
 import ConnectButton from '../components/wallet/ConnectButton.jsx'
+import AgreementCard from '../components/agreement/AgreementCard.jsx'
 import { useWallet } from '../hooks/useWallet.js'
+import { agreements } from '../data/mockData.js'
 
 export default function MyAgreements() {
   const { isConnected, address, chainId, networkName, isCorrectNetwork } = useWallet()
@@ -12,7 +15,7 @@ export default function MyAgreements() {
     <Container>
       <PageHeader
         title="My Rental Agreements"
-        description="Active, completed and cancelled agreements for the connected wallet, with payment history."
+        description="Active, completed and cancelled agreements for the connected wallet, with payment progress."
       />
 
       {!isConnected ? (
@@ -44,10 +47,13 @@ export default function MyAgreements() {
               </div>
             </dl>
           </Card>
-          <EmptyState
-            title="No agreements found"
-            description="Agreements for this wallet will be listed here once the smart contracts are connected."
-          />
+
+          <SampleDataNotice />
+          <div className="space-y-4">
+            {agreements.map((agreement) => (
+              <AgreementCard key={agreement.id} agreement={agreement} />
+            ))}
+          </div>
         </>
       )}
     </Container>

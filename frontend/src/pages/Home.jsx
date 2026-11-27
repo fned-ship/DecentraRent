@@ -3,6 +3,8 @@ import Container from '../components/ui/Container.jsx'
 import Card from '../components/ui/Card.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
+import PropertyGrid from '../components/property/PropertyGrid.jsx'
+import { properties } from '../data/mockData.js'
 
 const steps = [
   { title: 'Publish', text: 'Owners list a property with its monthly rent.' },
@@ -10,6 +12,8 @@ const steps = [
   { title: 'Agree', text: 'The owner accepts and a rental agreement is created on-chain.' },
   { title: 'Pay', text: 'Rent is paid in test ETH and every payment is recorded.' },
 ]
+
+const featured = properties.filter((property) => property.status === 'Available').slice(0, 3)
 
 export default function Home() {
   return (
@@ -39,13 +43,23 @@ export default function Home() {
       </section>
 
       <Container>
-        <h2 className="text-2xl font-bold text-slate-900">How it works</h2>
+        <div className="flex items-end justify-between">
+          <h2 className="text-2xl font-bold text-slate-900">Featured properties</h2>
+          <Link to="/properties" className="text-sm font-medium text-brand-600 hover:underline">
+            View all
+          </Link>
+        </div>
+        <div className="mt-6">
+          <PropertyGrid properties={featured} />
+        </div>
+
+        <h2 className="mt-14 text-2xl font-bold text-slate-900">How it works</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {steps.map((s, i) => (
-            <Card key={s.title}>
-              <span className="text-sm font-semibold text-brand-600">Step {i + 1}</span>
-              <h3 className="mt-1 text-lg font-semibold text-slate-900">{s.title}</h3>
-              <p className="mt-2 text-sm text-slate-600">{s.text}</p>
+          {steps.map((step, index) => (
+            <Card key={step.title}>
+              <span className="text-sm font-semibold text-brand-600">Step {index + 1}</span>
+              <h3 className="mt-1 text-lg font-semibold text-slate-900">{step.title}</h3>
+              <p className="mt-2 text-sm text-slate-600">{step.text}</p>
             </Card>
           ))}
         </div>
