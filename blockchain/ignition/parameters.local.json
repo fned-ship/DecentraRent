@@ -1,0 +1,6 @@
+{
+  "DecentraRentModule": {
+    "billingPeriod": 2592000,
+    "gracePeriod": 259200
+  }
+}

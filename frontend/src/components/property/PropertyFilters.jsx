@@ -20,7 +20,7 @@ export default function PropertyFilters({ filters, onChange }) {
           type="search"
           value={filters.query}
           onChange={update('query')}
-          placeholder="City, area or title"
+          placeholder="Location or title"
           className={field}
         />
       </label>

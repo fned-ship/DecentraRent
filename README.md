@@ -6,7 +6,12 @@ local Hardhat network and test ETH only. No real payments or personal data.
 ## Status
 
 - Phase 1: Analysis and system design (approved)
-- Phase 2: Environment setup and project initialization (in progress)
+- Phase 2: Environment setup and project initialization (complete)
+- Phase 3: Smart contract development (complete)
+- Phase 4: Smart contract testing and security (complete; see [`docs/phase4-testing-and-security.md`](docs/phase4-testing-and-security.md))
+- Phase 5: Backend and metadata integrity (implemented; real MongoDB persistence still requires a local MongoDB service; see [`docs/phase5-backend-and-data-integrity.md`](docs/phase5-backend-and-data-integrity.md))
+- Phase 6: Property ERC-721 NFTs (implemented; local verification steps and limitations are in [`docs/phase6-property-nft.md`](docs/phase6-property-nft.md))
+- Phase 7: Frontend integration (implemented; local setup and API/contract integration are in [`docs/phase7-frontend-integration.md`](docs/phase7-frontend-integration.md))
 
 ## Repository layout
 
@@ -14,8 +19,68 @@ local Hardhat network and test ETH only. No real payments or personal data.
 |---|---|
 | `frontend/` | React + Vite + Tailwind CSS web application |
 | `blockchain/` | Hardhat project: Solidity contracts, tests, deployment |
+| `backend/` | TypeScript Express API, MongoDB models, metadata/file hashing |
 | `docs/` | Specification and design documents |
 
-## Getting started
+## Smart contract checks
 
-Installation and run instructions will be added as each Phase 2 task is completed.
+Run these commands from PowerShell:
+
+```powershell
+cd "C:\Users\youssef fned\Desktop\fned\Projects\DecentraRent\blockchain"
+npx hardhat compile
+npx tsc --noEmit
+npx hardhat test
+npm run smoke:requests
+npm run deploy:local
+npm run verify:local
+```
+
+For local Ignition deployment and verification, see [`blockchain/PHASE3.md`](blockchain/PHASE3.md). Use local Hardhat accounts and test ETH only.
+
+Each registered property now safely mints one ERC-721 whose token ID equals its property ID. The token is a digital listing record in an educational prototype, not legal real-estate ownership. Transfers synchronize the on-chain property owner and are blocked while requests or agreements reserve the property.
+
+The local deployment verifier also checks ERC-721 name, symbol, and interface support. The frontend Property Details page displays the token association and offers owner-signed transfers through MetaMask on local chain 31337. See [`docs/phase6-property-nft.md`](docs/phase6-property-nft.md) for metadata, APIs, limitations, and setup.
+
+## Backend development
+
+Start a local MongoDB service and the existing Hardhat node, then deploy DecentraRent locally using the blockchain instructions. From PowerShell:
+
+```powershell
+cd "C:\Users\youssef fned\Desktop\fned\Projects\DecentraRent\backend"
+Copy-Item .env.example .env
+# Set CONTRACT_ADDRESS to the local Ignition deployment address in .env
+npm ci
+npm run build
+npm test
+npm run dev
+```
+
+The backend reads `.env` and defaults to `http://localhost:3001`, MongoDB `decentrarent`, RPC `http://127.0.0.1:8545`, and local chain ID 31337. The frontend API base URL is configured by `VITE_API_BASE_URL` (also defaulting to `http://localhost:3001`). Restart both dev servers after changing either API URL. The backend does not submit owner transactions; use the connected wallet for contract writes. All blockchain interaction is local test ETH only.
+
+For an actual backend-to-contract receipt check after local deployment:
+
+```powershell
+cd "C:\Users\youssef fned\Desktop\fned\Projects\DecentraRent\backend"
+$env:CONTRACT_ADDRESS = "<local Ignition address>"
+npm run integration:local
+Remove-Item Env:CONTRACT_ADDRESS
+```
+
+## Frontend integration
+
+The frontend now reads properties, rental requests, agreements, payments, and NFT ownership from the deployed local contract. MetaMask signs state-changing operations. The backend supplies confirmed MongoDB metadata and image uploads; it does not act as a wallet or authority for ownership. See [`docs/phase7-frontend-integration.md`](docs/phase7-frontend-integration.md) for the full screen/API mapping and three-terminal local workflow.
+
+After starting the local Hardhat node, deploying with `npm run deploy:local` from `blockchain`, and starting MongoDB, configure `backend/.env` with the deployment's `CONTRACT_ADDRESS`, and configure `frontend/.env` with the same `VITE_DECENTRARENT_ADDRESS`. Then start the applications in separate PowerShell terminals:
+
+```powershell
+cd "C:\Users\youssef fned\Desktop\fned\Projects\DecentraRent\backend"
+npm run dev
+```
+
+```powershell
+cd "C:\Users\youssef fned\Desktop\fned\Projects\DecentraRent\frontend"
+npm run dev
+```
+
+Use Hardhat Local (chain ID `31337`) and local test accounts only. The NFT is an educational digital property record and does not represent legal real-estate title.

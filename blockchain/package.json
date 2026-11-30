@@ -7,7 +7,10 @@
     "test": "hardhat test",
     "compile": "hardhat compile",
     "node": "hardhat node",
-    "clean": "hardhat clean"
+    "clean": "hardhat clean",
+    "smoke:requests": "hardhat run scripts/smoke-requests.ts",
+    "deploy:local": "hardhat ignition deploy ignition/modules/DecentraRent.ts --network localhost --parameters ignition/parameters.local.json --reset",
+    "verify:local": "hardhat run scripts/verify-local-deployment.ts --network localhost"
   },
   "keywords": [],
   "author": "",

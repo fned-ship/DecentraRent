@@ -185,7 +185,7 @@ Types are indicative (Solidity-oriented) and will be finalized in Phase 2.
 | Field | Type | Notes |
 | --- | --- | --- |
 | id | uint256 | Auto-increment |
-| owner | address | Immutable after creation |
+| owner | address | Mirrors the associated property NFT owner; NFT transfers update it. Transfers are blocked while requests or agreements reserve the property. |
 | title | string (short) | Optional on-chain for convenience; can move off-chain |
 | location | string (short) | City/area only, no exact address |
 | monthlyRent | uint256 | In wei |

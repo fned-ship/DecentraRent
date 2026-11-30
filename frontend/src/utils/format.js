@@ -1,3 +1,5 @@
+import { formatEther, parseEther } from 'ethers'
+
 // 0x1234...abcd
 export function shortAddress(address, head = 6, tail = 4) {
   if (!address) return ''
@@ -7,6 +9,18 @@ export function shortAddress(address, head = 6, tail = 4) {
 // 0.55 -> "0.55 ETH"
 export function formatEth(value) {
   return `${Number(value).toLocaleString('en-US', { maximumFractionDigits: 4 })} ETH`
+}
+
+export function formatWei(value, maximumFractionDigits = 4) {
+  if (value === null || value === undefined || value === '') return '— ETH'
+  const exact = formatEther(BigInt(value))
+  const [whole, fraction = ''] = exact.split('.')
+  const trimmed = fraction.slice(0, maximumFractionDigits).replace(/0+$/, '')
+  return `${trimmed ? `${whole}.${trimmed}` : whole} ETH`
+}
+
+export function ethToWei(value) {
+  return parseEther(String(value).trim())
 }
 
 // "2026-09-01" -> "01 Sep 2026"

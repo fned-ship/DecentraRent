@@ -1,6 +1,10 @@
 # Dependencies
 node_modules/
 
+# Backend build output and local uploads
+backend/dist/
+backend/uploads/
+
 # Frontend build output
 frontend/dist/
 

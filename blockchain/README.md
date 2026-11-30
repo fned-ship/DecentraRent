@@ -1,57 +1,32 @@
-# Sample Hardhat 3 Project (`mocha` and `ethers`)
+# DecentraRent Smart Contract
 
-This project showcases a Hardhat 3 project using `mocha` for tests and the `ethers` library for Ethereum interactions.
+The Hardhat 3 project contains the DecentraRent property, rental-request, agreement, and test-ETH payment logic in one deployable Solidity contract. The implementation follows the rental lifecycle in [`../docs/phase1-specification.md`](../docs/phase1-specification.md); this is an academic prototype for local accounts, not a real-world rental or financial service.
 
-To learn more about Hardhat 3, please visit the [Getting Started guide](https://hardhat.org/docs/getting-started#getting-started-with-hardhat-3). To share your feedback, join our [Hardhat 3](https://hardhat.org/hardhat3-telegram-group) Telegram group or [open an issue](https://github.com/NomicFoundation/hardhat/issues/new) in our GitHub issue tracker.
+## Local workflow
 
-## Project Overview
+From this directory, open two PowerShell terminals:
 
-This example project includes:
-
-- A simple Hardhat configuration file.
-- Foundry-compatible Solidity unit tests.
-- TypeScript integration tests using `mocha` and ethers.js
-- Examples demonstrating how to connect to different types of networks, including locally simulating OP mainnet.
-
-## Usage
-
-### Running Tests
-
-To run all the tests in the project, execute the following command:
-
-```shell
-npx hardhat test
+```powershell
+npm run node
 ```
 
-You can also selectively run the Solidity or `mocha` tests:
-
-```shell
-npx hardhat test solidity
-npx hardhat test mocha
+```powershell
+npm run deploy:local
 ```
 
-### Make a deployment to Sepolia
+The Ignition module pins the billing period to 30 days and the grace period to 3 days. The command resets only the generated local Ignition deployment state so it can be repeated against a fresh local node. The local node provides test ETH accounts. Do not import real wallet keys or use a public network for this project.
 
-This project includes an example Ignition module to deploy the contract. You can deploy this module to a locally simulated chain or to Sepolia.
+Verify the deployed address and on-chain timing parameters while the node is running:
 
-To run the deployment to a local chain:
-
-```shell
-npx hardhat ignition deploy ignition/modules/Counter.ts
+```powershell
+npm run verify:local
 ```
 
-To run the deployment to Sepolia, you need an account with funds to send the transaction. The provided Hardhat configuration includes a Configuration Variable called `SEPOLIA_PRIVATE_KEY`, which you can use to set the private key of the account you want to use.
+Compile and run the Phase 3 smoke workflow:
 
-You can set the `SEPOLIA_PRIVATE_KEY` variable using the `hardhat-keystore` plugin or by setting it as an environment variable.
-
-To set the `SEPOLIA_PRIVATE_KEY` config variable using `hardhat-keystore`:
-
-```shell
-npx hardhat keystore set SEPOLIA_PRIVATE_KEY
+```powershell
+npm run compile
+npm run smoke:requests
 ```
 
-After setting the variable, you can run the deployment with the Sepolia network:
-
-```shell
-npx hardhat ignition deploy --network sepolia ignition/modules/Counter.ts
-```
+For deployment, ABI export, frontend connection, and lifecycle details, see [`PHASE3.md`](PHASE3.md).

@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import Container from '../components/ui/Container.jsx'
 import Card from '../components/ui/Card.jsx'
 import Badge from '../components/ui/Badge.jsx'
 import Button from '../components/ui/Button.jsx'
 import PropertyGrid from '../components/property/PropertyGrid.jsx'
-import { properties } from '../data/mockData.js'
+import BackendNotice from '../components/ui/BackendNotice.jsx'
+import { loadProperties } from '../services/decentraRentService.js'
 
 const steps = [
   { title: 'Publish', text: 'Owners list a property with its monthly rent.' },
@@ -13,9 +15,18 @@ const steps = [
   { title: 'Pay', text: 'Rent is paid in test ETH and every payment is recorded.' },
 ]
 
-const featured = properties.filter((property) => property.status === 'Available').slice(0, 3)
-
 export default function Home() {
+  const [data, setData] = useState({ properties: [], backendError: null })
+  const [error, setError] = useState('')
+  const [loading, setLoading] = useState(true)
+
+  useEffect(() => {
+    let active = true
+    loadProperties().then((result) => { if (active) setData(result) }).catch((failure) => { if (active) setError(failure.message) }).finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [])
+  const featured = data.properties.filter((property) => property.status === 'Available').slice(0, 3)
+
   return (
     <>
       <section className="bg-brand-900 text-white">
@@ -43,15 +54,15 @@ export default function Home() {
       </section>
 
       <Container>
+        <BackendNotice message={data.backendError} />
+        {error && <div className="mb-5 rounded-lg bg-red-50 p-4 text-sm text-red-800" role="alert">Could not read the local contract: {error}</div>}
         <div className="flex items-end justify-between">
           <h2 className="text-2xl font-bold text-slate-900">Featured properties</h2>
           <Link to="/properties" className="text-sm font-medium text-brand-600 hover:underline">
             View all
           </Link>
         </div>
-        <div className="mt-6">
-          <PropertyGrid properties={featured} />
-        </div>
+        <div className="mt-6">{loading ? <p className="py-8 text-slate-500">Loading on-chain properties…</p> : featured.length ? <PropertyGrid properties={featured} /> : <p className="rounded-xl bg-white p-6 text-sm text-slate-600 ring-1 ring-slate-200">No available properties are registered on the configured local chain yet.</p>}</div>
 
         <h2 className="mt-14 text-2xl font-bold text-slate-900">How it works</h2>
         <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
