@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { useWallet } from '../../hooks/useWallet.js'
 import Button from '../ui/Button.jsx'
 import { fetchPropertyNft, hasNftContractConfiguration, transferPropertyNft } from '../../services/propertyNftService.js'
+import TransactionFeedback from '../ui/TransactionFeedback.jsx'
 
 export default function PropertyNFTPanel({ propertyId }) {
   const { address, isConnected, isCorrectNetwork } = useWallet()
@@ -9,6 +10,8 @@ export default function PropertyNFTPanel({ propertyId }) {
   const [loadedPropertyId, setLoadedPropertyId] = useState(null)
   const [recipient, setRecipient] = useState('')
   const [busy, setBusy] = useState(false)
+  const transferLock = useRef(false)
+  const [transaction, setTransaction] = useState({ status: 'idle', hash: '', error: '' })
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
 
@@ -42,17 +45,22 @@ export default function PropertyNFTPanel({ propertyId }) {
 
   async function handleTransfer(event) {
     event.preventDefault()
+    if (transferLock.current) return
+    transferLock.current = true
     setBusy(true)
     setMessage('')
     setError('')
     try {
-      await transferPropertyNft(nft.tokenId, recipient.trim())
+      await transferPropertyNft(nft.tokenId, recipient.trim(), { onState: setTransaction })
       setMessage('Transfer confirmed on the local blockchain.')
       setRecipient('')
       await refresh()
     } catch (e) {
-      setError(e.message)
+      const message = e.message
+      setError('')
+      setTransaction((current) => ({ status: 'failed', hash: current.hash, error: message }))
     } finally {
+      transferLock.current = false
       setBusy(false)
     }
   }
@@ -92,7 +100,7 @@ export default function PropertyNFTPanel({ propertyId }) {
                 className="min-w-0 flex-1 rounded-lg border-0 px-3 py-2 text-sm ring-1 ring-inset ring-slate-300 focus:ring-2 focus:ring-brand-600 focus:outline-none"
                 required
               />
-              <Button type="submit" disabled={busy}>{busy ? 'Waiting for MetaMask…' : 'Transfer NFT'}</Button>
+              <Button type="submit" disabled={busy}>{transaction.status === 'pending' ? 'Waiting for confirmation…' : busy ? 'Waiting for MetaMask…' : 'Transfer NFT'}</Button>
             </form>
           )}
           {isConnected && isCorrectNetwork && !isOwner && <p className="mt-3 text-xs text-slate-500">Only the current NFT owner can initiate a transfer.</p>}
@@ -100,6 +108,7 @@ export default function PropertyNFTPanel({ propertyId }) {
         </>
       )}
       {message && <p className="mt-3 text-sm text-emerald-700" role="status">{message}</p>}
+      <TransactionFeedback {...transaction} />
       {error && !loading && nft && <p className="mt-3 text-sm text-red-700" role="alert">{error}</p>}
     </section>
   )

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import rateLimit from 'express-rate-limit';
-import { imageUpload } from '../middleware/upload.middleware.js';
+import { fileUpload } from '../middleware/upload.middleware.js';
 import { createPropertyHandlers } from '../controllers/property.controller.js';
 import type { PropertyService } from '../services/property.service.js';
 
@@ -8,7 +8,7 @@ export function createPropertyRouter(service?: PropertyService) {
   const router = Router();
   const handlers = createPropertyHandlers(service);
   const sensitiveLimiter = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: 'draft-8', legacyHeaders: false });
-  router.post('/uploads', sensitiveLimiter, imageUpload, handlers.uploadImage);
+  router.post('/uploads', sensitiveLimiter, fileUpload, handlers.uploadFile);
   router.post('/properties/drafts', sensitiveLimiter, handlers.createDraft);
   router.get('/properties/drafts/:draftId', handlers.getDraft);
   router.get('/nft-metadata/:draftId', handlers.getNftMetadata);

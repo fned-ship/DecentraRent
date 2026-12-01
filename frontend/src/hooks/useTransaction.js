@@ -1,23 +1,23 @@
-import { useCallback, useState } from 'react'
-import { sendTransaction } from '../services/decentraRentService.js'
+import { useCallback, useRef, useState } from 'react'
+import { executeContractTransaction } from '../services/transactionService.js'
 import { transactionError } from '../services/contractService.js'
 
 export function useTransaction() {
   const [state, setState] = useState({ status: 'idle', hash: '', error: '' })
+  const inFlight = useRef(false)
 
   const run = useCallback(async (method, args = [], overrides) => {
+    if (inFlight.current) throw new Error('A transaction is already pending for this action.')
+    inFlight.current = true
     setState({ status: 'signing', hash: '', error: '' })
     try {
-      const transaction = await sendTransaction(method, args, overrides)
-      setState({ status: 'pending', hash: transaction.hash, error: '' })
-      const receipt = await transaction.wait()
-      if (receipt.status !== 1) throw new Error('The blockchain transaction reverted.')
-      setState({ status: 'confirmed', hash: transaction.hash, error: '' })
-      return { transaction, receipt }
+      return await executeContractTransaction(method, args, overrides, { onState: setState })
     } catch (error) {
       const message = transactionError(error)
       setState((previous) => ({ status: 'failed', hash: previous.hash, error: message }))
       throw new Error(message)
+    } finally {
+      inFlight.current = false
     }
   }, [])
 

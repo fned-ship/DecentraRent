@@ -7,6 +7,13 @@ const imageSchema = new mongoose.Schema({
   sizeBytes: { type: Number, required: true, min: 1, max: 5 * 1024 * 1024 },
 }, { _id: false });
 
+const documentSchema = new mongoose.Schema({
+  storageKey: { type: String, required: true, match: /^[0-9a-f-]{36}\.pdf$/i },
+  sha256: { type: String, required: true, match: /^[0-9a-f]{64}$/ },
+  mimeType: { type: String, required: true, enum: ['application/pdf'] },
+  sizeBytes: { type: Number, required: true, min: 1, max: 5 * 1024 * 1024 },
+}, { _id: false });
+
 const metadataFields = {
   chainId: { type: String, required: true },
   propertyId: { type: String, required: true },
@@ -19,6 +26,7 @@ const metadataFields = {
   amenities: { type: [String], default: [] },
   contactNote: { type: String, default: null, maxlength: 2000 },
   images: { type: [imageSchema], default: [] },
+  documents: { type: [documentSchema], default: [] },
   metadataHash: { type: String, required: true, match: /^0x[0-9a-f]{64}$/ },
   metadataURI: { type: String, default: '' },
   transactionHash: { type: String, required: true, lowercase: true },
@@ -39,6 +47,7 @@ const draftSchema = new mongoose.Schema({
   amenities: metadataFields.amenities,
   contactNote: metadataFields.contactNote,
   images: metadataFields.images,
+  documents: metadataFields.documents,
   metadataHash: metadataFields.metadataHash,
   metadataURI: metadataFields.metadataURI,
   status: { type: String, required: true, enum: ['pending', 'confirmed', 'failed'], default: 'pending' },

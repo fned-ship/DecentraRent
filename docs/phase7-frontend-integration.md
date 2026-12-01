@@ -4,7 +4,7 @@
 
 The React + Vite frontend reads properties, rental requests, agreements, payment history, NFT ownership, and credited balances from the local DecentraRent contract through Ethers.js. Mutating rental, property, and payment operations are signed by the connected MetaMask account. The Express API supplies confirmed off-chain metadata and image uploads; it does not authorize owners or submit transactions for them. On-chain ownership and rental state remain authoritative.
 
-The browser uses `VITE_DECENTRARENT_ADDRESS` for the active local Ignition deployment and `VITE_API_BASE_URL` for the backend. The contract read provider uses `VITE_LOCAL_RPC_URL` (default `http://127.0.0.1:8545`). Writes require MetaMask on chain ID `31337`. Transactions use local test ETH only. The NFT is an educational digital listing record, not legal real-estate title.
+The browser uses `VITE_DECENTRARENT_ADDRESS` for the active local Ignition deployment and `VITE_API_BASE_URL` for the backend. The contract read provider uses `VITE_RPC_URL` (default `http://127.0.0.1:8545`). Writes require MetaMask on chain ID `31337`. Transactions use local test ETH only. The NFT is an educational digital listing record, not legal real-estate title.
 
 ## Integrated screens
 
@@ -31,7 +31,7 @@ The API base defaults to `http://localhost:3001` and is overridden with `VITE_AP
 | `POST` | `/api/properties/drafts` | Stage normalized metadata before a user-signed register/update transaction |
 | `POST` | `/api/properties/drafts/:draftId/confirm` | Confirm metadata only after the contract transaction is mined and verified |
 
-Images support PNG, JPEG, and WebP, up to the backend's configured per-file limit. Document uploads are not supported. If MongoDB/API access fails, on-chain property data remains readable and the UI reports the metadata limitation; it does not report metadata as verified. A registered contract property without a Mongo record can still be displayed from chain data.
+Images support PNG, JPEG, and WebP, up to the backend's configured per-file limit. Phase 8 adds hashed PDF document uploads (see [`phase8-system-integration.md`](phase8-system-integration.md)). If MongoDB/API access fails, on-chain property data remains readable and the UI reports the metadata limitation; it does not report metadata as verified. A registered contract property without a Mongo record can still be displayed from chain data.
 
 ## Hash and NFT relationship
 

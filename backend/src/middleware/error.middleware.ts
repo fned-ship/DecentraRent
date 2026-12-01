@@ -11,7 +11,7 @@ export const errorMiddleware: ErrorRequestHandler = (error, _request, response, 
     response.status(error.code === 'LIMIT_FILE_SIZE' ? 413 : 400).json({ error: error.code === 'LIMIT_FILE_SIZE' ? 'Image exceeds the 5 MiB upload limit.' : 'Invalid image upload.' });
     return;
   }
-  if (error instanceof Error && error.message.startsWith('Only PNG, JPEG, and WebP')) {
+  if (error instanceof Error && (error.message.startsWith('Only PNG, JPEG, and WebP') || error.message.startsWith('Only valid PDF'))) {
     response.status(400).json({ error: error.message });
     return;
   }

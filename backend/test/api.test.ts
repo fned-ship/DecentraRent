@@ -36,12 +36,24 @@ class ApiFakeChain implements ChainAdapter {
 test('REST API stages metadata, confirms a transaction, and verifies against chain', async (context) => {
   const chain = new ApiFakeChain();
   const service = new PropertyService(new ApiMemoryRepository(), chain, '31337', 'http://localhost:3001');
-  const server = createApp(service).listen(0);
+  const server = createApp(service, async () => ({ rpc: 'connected', chain: 'correct', contract: 'deployed', abi: 'available' })).listen(0);
   context.after(() => new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
   await new Promise<void>((resolve) => server.once('listening', resolve));
   const address = server.address();
   assert.ok(address && typeof address !== 'string');
   const base = `http://127.0.0.1:${address.port}`;
+
+  const liveness = await fetch(`${base}/health/live`);
+  assert.equal(liveness.status, 200);
+  assert.deepEqual(await liveness.json(), { status: 'ok' });
+  const health = await fetch(`${base}/health`);
+  const healthBody = await health.json() as any;
+  assert.equal(healthBody.api, 'ok');
+  assert.ok(['connected', 'connecting', 'disconnected', 'disconnecting'].includes(healthBody.database));
+  assert.deepEqual(healthBody.blockchain, { rpc: 'connected', chain: 'correct' });
+  assert.equal(healthBody.contract, 'deployed');
+  assert.equal(healthBody.abi, 'available');
+  assert.equal(Object.hasOwn(healthBody, 'rpcUrl'), false, 'health response does not disclose endpoint configuration');
 
   const preflight = await fetch(`${base}/api/properties/12/nft`, {
     method: 'OPTIONS',

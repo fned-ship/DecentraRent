@@ -4,7 +4,7 @@ import { env } from '../config/env.js';
 import { PropertyDraftModel, PropertyModel } from '../models/Property.js';
 import { equalHashes, metadataHash, normalizeMetadata, type PropertyMetadataInput } from './hashing.service.js';
 import type { ChainAdapter } from './blockchain.service.js';
-import type { StoredImage } from './storage.service.js';
+import type { StoredDocument, StoredFile, StoredImage } from './storage.service.js';
 
 export class HttpError extends Error {
   constructor(readonly statusCode: number, message: string) { super(message); }
@@ -52,6 +52,7 @@ export class PropertyService {
     const metadata = parseMetadata(raw.metadata);
     if (Buffer.byteLength(metadata.title, 'utf8') > 100 || Buffer.byteLength(metadata.location, 'utf8') > 100) throw new HttpError(400, 'Title and location must each be at most 100 UTF-8 bytes.');
     if (metadata.images.length > 10) throw new HttpError(400, 'A property may reference at most 10 images.');
+    if (metadata.documents.length > 5) throw new HttpError(400, 'A property may reference at most 5 PDF documents.');
     const hash = metadataHash(metadata);
     const draftId = randomUUID();
     const uri = `${this.publicApiBaseUrl.replace(/\/$/, '')}/api/nft-metadata/${draftId}`;
@@ -77,7 +78,7 @@ export class PropertyService {
     const finalProperty = {
       chainId: this.chainId, propertyId: confirmed.propertyId, ownerAddress: getAddress(confirmed.ownerAddress).toLowerCase(),
       title: draft.title, location: draft.location, description: draft.description, fullAddress: draft.fullAddress,
-      monthlyRentWei: draft.monthlyRentWei, amenities: draft.amenities, contactNote: draft.contactNote, images: draft.images,
+      monthlyRentWei: draft.monthlyRentWei, amenities: draft.amenities, contactNote: draft.contactNote, images: draft.images, documents: draft.documents,
       metadataHash: draft.metadataHash, metadataURI: draft.metadataURI, transactionHash: transactionHash.toLowerCase(),
       confirmedAt: new Date(), archived: false,
     };
@@ -94,7 +95,7 @@ export class PropertyService {
     });
   }
 
-  async get(propertyIdRaw: unknown, uploadDir: string, verifyFile: (directory: string, image: StoredImage) => Promise<string | null>): Promise<Record<string, unknown>> {
+  async get(propertyIdRaw: unknown, uploadDir: string, verifyFile: (directory: string, file: StoredFile) => Promise<string | null>): Promise<Record<string, unknown>> {
     const propertyId = validatePropertyId(propertyIdRaw);
     const record = await this.repository.findProperty(this.chainId, propertyId);
     if (!record || record.archived) throw new HttpError(404, 'Property metadata not found.');
@@ -105,8 +106,12 @@ export class PropertyService {
     const storedImages: StoredImage[] = record.images ?? [];
     const fileHashes = await Promise.all(storedImages.map((image) => verifyFile(uploadDir, image)));
     const recalculatedImages = storedImages.map((image, index) => ({ ...image, sha256: fileHashes[index] ?? '0'.repeat(64) }));
-    const calculatedHash = metadataHash({ ...record, images: recalculatedImages });
-    const fileHashesMatch = fileHashes.every((hash: string | null, index: number) => hash !== null && equalHashes(hash, storedImages[index]?.sha256 ?? ''));
+    const storedDocuments: StoredDocument[] = record.documents ?? [];
+    const documentHashes = await Promise.all(storedDocuments.map((document) => verifyFile(uploadDir, document)));
+    const recalculatedDocuments = storedDocuments.map((document, index) => ({ ...document, sha256: documentHashes[index] ?? '0'.repeat(64) }));
+    const calculatedHash = metadataHash({ ...record, images: recalculatedImages, documents: recalculatedDocuments });
+    const fileHashesMatch = fileHashes.every((hash: string | null, index: number) => hash !== null && equalHashes(hash, storedImages[index]?.sha256 ?? ''))
+      && documentHashes.every((hash: string | null, index: number) => hash !== null && equalHashes(hash, storedDocuments[index]?.sha256 ?? ''));
     const termsMatch = chainProperty.title === record.title && chainProperty.location === record.location
       && chainProperty.monthlyRent.toString() === record.monthlyRentWei && chainProperty.metadataURI === record.metadataURI;
     const ownerMatches = nft.tokenId === propertyId && chainProperty.owner.toLowerCase() === nft.ownerAddress.toLowerCase();
@@ -121,7 +126,7 @@ export class PropertyService {
     };
   }
 
-  async getNft(propertyIdRaw: unknown, uploadDir: string, verifyFile: (directory: string, image: StoredImage) => Promise<string | null>): Promise<Record<string, unknown>> {
+  async getNft(propertyIdRaw: unknown, uploadDir: string, verifyFile: (directory: string, file: StoredFile) => Promise<string | null>): Promise<Record<string, unknown>> {
     const propertyId = validatePropertyId(propertyIdRaw);
     let count: bigint;
     try { count = await this.chain.getPropertyCount(); }
@@ -176,7 +181,7 @@ export class PropertyService {
     };
   }
 
-  async getNftMetadata(draftId: string, uploadDir: string, verifyFile: (directory: string, image: StoredImage) => Promise<string | null>): Promise<Record<string, unknown>> {
+  async getNftMetadata(draftId: string, uploadDir: string, verifyFile: (directory: string, file: StoredFile) => Promise<string | null>): Promise<Record<string, unknown>> {
     const draft = await this.repository.findDraft(draftId);
     if (!draft || draft.status !== 'confirmed' || !draft.propertyId) throw new HttpError(404, 'Confirmed NFT metadata not found.');
     const property = await this.get(draft.propertyId, uploadDir, verifyFile) as any;
@@ -222,7 +227,7 @@ export class PropertyService {
 function parseMetadata(raw: unknown): ReturnType<typeof normalizeMetadata> {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new HttpError(400, 'metadata must be an object.');
   const object = raw as Record<string, unknown>;
-  const allowed = new Set(['title', 'location', 'description', 'fullAddress', 'monthlyRentWei', 'amenities', 'contactNote', 'images']);
+  const allowed = new Set(['title', 'location', 'description', 'fullAddress', 'monthlyRentWei', 'amenities', 'contactNote', 'images', 'documents']);
   if (Object.keys(object).some((key) => !allowed.has(key))) throw new HttpError(400, 'metadata contains unsupported fields.');
   const text = (key: string, max: number, required: boolean): string | null => {
     const value = object[key];
@@ -248,7 +253,17 @@ function parseMetadata(raw: unknown): ReturnType<typeof normalizeMetadata> {
       return { storageKey: image.storageKey, sha256: image.sha256.toLowerCase(), mimeType: String(image.mimeType), sizeBytes: Number(image.sizeBytes) };
     });
   }
-  return normalizeMetadata({ title: text('title', 500, true)!, location: text('location', 500, true)!, description: text('description', 10000, true)!, fullAddress: text('fullAddress', 500, false), monthlyRentWei: rent, amenities, contactNote: text('contactNote', 2000, false), images });
+  let documents: StoredDocument[] = [];
+  if (object.documents !== undefined) {
+    if (!Array.isArray(object.documents) || object.documents.length > 5) throw new HttpError(400, 'documents must be an array of at most 5 uploaded PDF records.');
+    documents = object.documents.map((item) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) throw new HttpError(400, 'Each document must be an uploaded PDF record.');
+      const document = item as Record<string, unknown>;
+      if (Object.keys(document).some((key) => !['storageKey', 'sha256', 'mimeType', 'sizeBytes'].includes(key)) || typeof document.storageKey !== 'string' || !/^[0-9a-f-]{36}\.pdf$/i.test(document.storageKey) || typeof document.sha256 !== 'string' || !/^[0-9a-f]{64}$/i.test(document.sha256) || document.mimeType !== 'application/pdf' || !Number.isInteger(document.sizeBytes) || Number(document.sizeBytes) <= 0 || Number(document.sizeBytes) > 5 * 1024 * 1024) throw new HttpError(400, 'Document metadata is invalid. Upload a PDF through POST /api/uploads first.');
+      return { storageKey: document.storageKey, sha256: document.sha256.toLowerCase(), mimeType: 'application/pdf', sizeBytes: Number(document.sizeBytes) };
+    });
+  }
+  return normalizeMetadata({ title: text('title', 500, true)!, location: text('location', 500, true)!, description: text('description', 10000, true)!, fullAddress: text('fullAddress', 500, false), monthlyRentWei: rent, amenities, contactNote: text('contactNote', 2000, false), images, documents });
 }
 
 function validatePropertyId(value: unknown): string {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { metadataHash, type PropertyMetadataInput } from '../src/services/hashing.service.js';
+import { metadataHash, sha256Hex, type PropertyMetadataInput } from '../src/services/hashing.service.js';
 import { HttpError, PropertyService, type PropertyRepository } from '../src/services/property.service.js';
 import type { ChainAdapter, ChainProperty, ConfirmedProperty } from '../src/services/blockchain.service.js';
 
@@ -76,6 +76,26 @@ test('verification fails if duplicated on-chain property terms diverge from the 
   const result = await service.get('7', 'unused', async () => null) as any;
   assert.equal(result.verification.termsMatch, false);
   assert.equal(result.verification.verified, false);
+});
+
+test('PDF documents are persisted and included in file and metadata integrity checks', async () => {
+  const { repository, service } = setup();
+  const bytes = Buffer.from('%PDF-1.7 test bytes');
+  const metadata: PropertyMetadataInput = {
+    ...input,
+    documents: [{ storageKey: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.pdf', sha256: sha256Hex(bytes), mimeType: 'application/pdf', sizeBytes: bytes.length }],
+  };
+  const draft = await service.createDraft({ operation: 'create', metadata });
+  await service.confirmDraft(String(draft.draftId), `0x${'1'.repeat(64)}`);
+  assert.deepEqual(repository.properties.get('31337:7').documents, metadata.documents);
+  const valid = await service.get('7', 'unused', async (_dir, file) => {
+    return file.mimeType === 'application/pdf' ? metadata.documents![0]!.sha256 : null;
+  }) as any;
+  assert.equal(valid.verification.verified, true, JSON.stringify(valid.verification));
+  assert.equal(valid.verification.fileHashesMatch, true);
+  const missing = await service.get('7', 'unused', async () => null) as any;
+  assert.equal(missing.verification.verified, false);
+  assert.equal(missing.verification.fileHashesMatch, false);
 });
 
 test('NFT read API verifies token ownership, token URI, and standard metadata identity fields', async () => {

@@ -1,6 +1,7 @@
 import { Contract, Interface, JsonRpcProvider, isAddress } from 'ethers'
 import { EXPECTED_CHAIN_ID, LOCAL_RPC_URL } from '../config/networks.js'
 import { getSigner, isWalletInstalled } from './walletService.js'
+import { nonceTransactionError } from './transactionCoordinator.js'
 
 export const CONTRACT_ADDRESS = import.meta.env.VITE_DECENTRARENT_ADDRESS ?? ''
 
@@ -80,6 +81,9 @@ export function transactionError(error) {
   const code = error?.code ?? error?.info?.error?.code
   if (code === 4001 || code === 'ACTION_REJECTED') return 'You rejected the transaction in MetaMask.'
   if (code === 'INSUFFICIENT_FUNDS') return 'This local account does not have enough test ETH for the value and gas.'
+  if (error?.name === 'TransactionInProgressError' || error?.name === 'WalletSessionChangedError') return error.message
+  const nonceMessage = nonceTransactionError(error)
+  if (nonceMessage) return nonceMessage
   const data = error?.data ?? error?.info?.error?.data ?? error?.error?.data
   try {
     const parsed = data ? contractInterface.parseError(data) : null

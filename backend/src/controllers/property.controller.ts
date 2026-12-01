@@ -2,7 +2,11 @@ import type { Request, Response, NextFunction } from 'express';
 import { env } from '../config/env.js';
 import { MongoPropertyRepository, PropertyService } from '../services/property.service.js';
 import { EthersChainService } from '../services/blockchain.service.js';
-import { storeImage, verifyStoredImage } from '../services/storage.service.js';
+import { storeDocument, storeImage, verifyStoredDocument, verifyStoredImage, type StoredDocument, type StoredFile } from '../services/storage.service.js';
+
+const verifyStoredFile = (directory: string, file: StoredFile) => file.mimeType === 'application/pdf'
+  ? verifyStoredDocument(directory, file as StoredDocument)
+  : verifyStoredImage(directory, file);
 
 let singleton: PropertyService | undefined;
 function getService(): PropertyService {
@@ -29,19 +33,19 @@ export function createPropertyHandlers(service = getService()) {
     void service.list(offset, limit).then((items) => response.json({ items, offset, limit })).catch(next);
   };
   const getProperty = (request: Request, response: Response, next: NextFunction) => {
-    void service.get(request.params.id, env.uploadDir, verifyStoredImage).then((data) => response.json(data)).catch(next);
+    void service.get(request.params.id, env.uploadDir, verifyStoredFile).then((data) => response.json(data)).catch(next);
   };
   const verifyProperty = (request: Request, response: Response, next: NextFunction) => {
-    void service.get(request.params.id, env.uploadDir, verifyStoredImage).then((data) => response.json(data.verification)).catch(next);
+    void service.get(request.params.id, env.uploadDir, verifyStoredFile).then((data) => response.json(data.verification)).catch(next);
   };
   const getPropertyHash = (request: Request, response: Response, next: NextFunction) => {
-    void service.get(request.params.id, env.uploadDir, verifyStoredImage).then((data: any) => response.json({ propertyId: data.propertyId, storedHash: data.metadataHash, calculatedHash: data.verification.calculatedHash, onChainHash: data.verification.onChainHash, verified: data.verification.verified })).catch(next);
+    void service.get(request.params.id, env.uploadDir, verifyStoredFile).then((data: any) => response.json({ propertyId: data.propertyId, storedHash: data.metadataHash, calculatedHash: data.verification.calculatedHash, onChainHash: data.verification.onChainHash, verified: data.verification.verified })).catch(next);
   };
   const getPropertyNft = (request: Request, response: Response, next: NextFunction) => {
-    void service.getNft(request.params.id, env.uploadDir, verifyStoredImage).then((data) => response.json(data)).catch(next);
+    void service.getNft(request.params.id, env.uploadDir, verifyStoredFile).then((data) => response.json(data)).catch(next);
   };
   const getNftMetadata = (request: Request, response: Response, next: NextFunction) => {
-    void service.getNftMetadata(String(request.params.draftId), env.uploadDir, verifyStoredImage).then((data) => response.json(data)).catch(next);
+    void service.getNftMetadata(String(request.params.draftId), env.uploadDir, verifyStoredFile).then((data) => response.json(data)).catch(next);
   };
   const updatePropertyMetadata = (request: Request, response: Response, next: NextFunction) => {
     void service.createDraft({ operation: 'update', propertyId: request.params.id, metadata: request.body?.metadata }).then((data) => response.status(201).json(data)).catch(next);
@@ -51,11 +55,12 @@ export function createPropertyHandlers(service = getService()) {
     if (typeof txHash !== 'string') { response.status(400).json({ error: 'transactionHash is required for verified owner unlisting.' }); return; }
     void service.archive(request.params.id, txHash).then(() => response.status(204).end()).catch(next);
   };
-  const uploadImage = (request: Request, response: Response, next: NextFunction) => {
-    if (!request.file) { response.status(400).json({ error: 'Upload one image using the multipart field "file".' }); return; }
-    void storeImage(env.uploadDir, request.file.buffer, request.file.mimetype).then((image) => response.status(201).json({ ...image, url: `/uploads/${image.storageKey}` })).catch(next);
+  const uploadFile = (request: Request, response: Response, next: NextFunction) => {
+    if (!request.file) { response.status(400).json({ error: 'Upload one image or PDF using the multipart field "file".' }); return; }
+    const store = request.file.mimetype === 'application/pdf' ? storeDocument : storeImage;
+    void store(env.uploadDir, request.file.buffer, request.file.mimetype).then((file) => response.status(201).json({ ...file, kind: file.mimeType === 'application/pdf' ? 'document' : 'image', url: `/uploads/${file.storageKey}` })).catch(next);
   };
-  return { createDraft, confirmDraft, getDraft, getNftMetadata, listProperties, getProperty, getPropertyNft, getPropertyHash, verifyProperty, updatePropertyMetadata, archiveProperty, uploadImage };
+  return { createDraft, confirmDraft, getDraft, getNftMetadata, listProperties, getProperty, getPropertyNft, getPropertyHash, verifyProperty, updatePropertyMetadata, archiveProperty, uploadFile };
 }
 
 function parsePage(value: unknown, fallback: number): number | null {

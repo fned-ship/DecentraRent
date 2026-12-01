@@ -1,5 +1,6 @@
 import { BrowserProvider, getAddress } from 'ethers'
 import { EXPECTED_CHAIN_ID, LOCAL_NETWORK_PARAMS } from '../config/networks.js'
+import { subscribeWalletEvents } from './walletEvents.js'
 
 const SESSION_KEY = 'decentrarent:wallet-session'
 
@@ -137,18 +138,7 @@ export async function switchToExpectedNetwork() {
 
 // Listens to MetaMask events. Returns an unsubscribe function.
 export function subscribe({ onAccountsChanged, onChainChanged }) {
-  const ethereum = getEthereum()
-  if (!ethereum?.on) return () => {}
-
-  const handleAccounts = (accounts) => onAccountsChanged?.(accounts.map((a) => getAddress(a)))
-  const handleChain = (chainIdHex) => onChainChanged?.(Number(chainIdHex))
-
-  ethereum.on('accountsChanged', handleAccounts)
-  ethereum.on('chainChanged', handleChain)
-  return () => {
-    ethereum.removeListener('accountsChanged', handleAccounts)
-    ethereum.removeListener('chainChanged', handleChain)
-  }
+  return subscribeWalletEvents(getEthereum(), { onAccountsChanged, onChainChanged })
 }
 
 // Fresh provider per call: a cached one throws "network changed" after a chain switch.

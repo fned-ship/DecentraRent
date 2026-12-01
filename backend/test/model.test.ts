@@ -8,6 +8,7 @@ test('Mongo models constrain wei strings, hashes, state, and chain/property uniq
   const valid = new PropertyModel({
     chainId: '31337', propertyId: '1', ownerAddress: '0x1111111111111111111111111111111111111111',
     title: 'Flat', location: 'Tunis', description: 'Description', monthlyRentWei: '100', amenities: [], images: [],
+    documents: [{ storageKey: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa.pdf', sha256: 'a'.repeat(64), mimeType: 'application/pdf', sizeBytes: 12 }],
     metadataHash: `0x${'a'.repeat(64)}`, metadataURI: '', transactionHash: `0x${'1'.repeat(64)}`, confirmedAt: new Date(),
   });
   await valid.validate();

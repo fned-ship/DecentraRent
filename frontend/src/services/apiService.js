@@ -41,11 +41,12 @@ export const api = {
   verifyProperty: (id, signal) => apiRequest(`/api/properties/${encodeURIComponent(id)}/verify`, { signal }),
   createDraft: (operation, metadata, propertyId) => apiRequest('/api/properties/drafts', { body: { operation, ...(propertyId ? { propertyId: String(propertyId) } : {}), metadata } }),
   confirmDraft: (draftId, transactionHash) => apiRequest(`/api/properties/drafts/${encodeURIComponent(draftId)}/confirm`, { body: { transactionHash } }),
-  uploadImage: async (file) => {
+  uploadFile: async (file) => {
     const form = new FormData()
     form.append('file', file)
     return apiRequest('/api/uploads', { body: form })
   },
+  uploadImage: async (file) => api.uploadFile(file),
 }
 
 export function uploadUrl(storageKey) {

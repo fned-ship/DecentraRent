@@ -9,10 +9,12 @@ export type PropertyMetadataInput = {
   amenities?: string[];
   contactNote?: string | null;
   images?: Array<{ storageKey: string; sha256: string; mimeType: string; sizeBytes: number }>;
+  documents?: Array<{ storageKey: string; sha256: string; mimeType: 'application/pdf'; sizeBytes: number }>;
 };
 
 export type NormalizedMetadata = Required<Omit<PropertyMetadataInput, 'images'>> & {
   images: NonNullable<PropertyMetadataInput['images']>;
+  documents: NonNullable<PropertyMetadataInput['documents']>;
 };
 
 function normalizeText(value: string): string {
@@ -28,6 +30,12 @@ export function normalizeMetadata(input: PropertyMetadataInput): NormalizedMetad
     mimeType: image.mimeType,
     sizeBytes: image.sizeBytes,
   }));
+  const documents = (input.documents ?? []).map((document) => ({
+    storageKey: document.storageKey,
+    sha256: document.sha256.toLowerCase(),
+    mimeType: document.mimeType,
+    sizeBytes: document.sizeBytes,
+  }));
   return {
     title: normalizeText(input.title),
     location: normalizeText(input.location),
@@ -37,6 +45,7 @@ export function normalizeMetadata(input: PropertyMetadataInput): NormalizedMetad
     amenities: (input.amenities ?? []).map(normalizeText),
     contactNote: input.contactNote == null || input.contactNote === '' ? null : normalizeText(input.contactNote),
     images,
+    documents,
   };
 }
 
@@ -50,8 +59,15 @@ function canonicalJson(value: unknown): string {
 
 export function canonicalMetadata(metadata: PropertyMetadataInput): string {
   const normalized = normalizeMetadata(metadata);
+  const { documents, ...legacyCompatibleMetadata } = normalized;
   const canonicalImages = normalized.images.map(({ sha256, mimeType, sizeBytes }) => ({ sha256, mimeType, sizeBytes }));
-  return canonicalJson({ schemaVersion: 1, ...normalized, images: canonicalImages });
+  const canonicalDocuments = documents.map(({ sha256, mimeType, sizeBytes }) => ({ sha256, mimeType, sizeBytes }));
+  return canonicalJson({
+    schemaVersion: canonicalDocuments.length ? 2 : 1,
+    ...legacyCompatibleMetadata,
+    images: canonicalImages,
+    ...(canonicalDocuments.length ? { documents: canonicalDocuments } : {}),
+  });
 }
 
 export function sha256Hex(data: string | Uint8Array): string {
@@ -63,6 +79,9 @@ export function metadataHash(metadata: PropertyMetadataInput): string {
 }
 
 export function equalHashes(left: string, right: string): boolean {
-  if (!/^0x[0-9a-f]{64}$/i.test(left) || !/^0x[0-9a-f]{64}$/i.test(right)) return false;
-  return timingSafeEqual(Buffer.from(left.slice(2).toLowerCase(), 'hex'), Buffer.from(right.slice(2).toLowerCase(), 'hex'));
+  const normalize = (value: string) => value.startsWith('0x') ? value.slice(2) : value;
+  const leftDigest = normalize(left);
+  const rightDigest = normalize(right);
+  if (!/^[0-9a-f]{64}$/i.test(leftDigest) || !/^[0-9a-f]{64}$/i.test(rightDigest)) return false;
+  return timingSafeEqual(Buffer.from(leftDigest.toLowerCase(), 'hex'), Buffer.from(rightDigest.toLowerCase(), 'hex'));
 }

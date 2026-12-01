@@ -1,5 +1,13 @@
-import { Contract, JsonRpcProvider, getAddress, type TransactionReceipt } from 'ethers';
+import { Contract, FetchRequest, JsonRpcProvider, getAddress, type TransactionReceipt } from 'ethers';
 import { readFile } from 'node:fs/promises';
+
+const RPC_REQUEST_TIMEOUT_MS = 5_000;
+
+function createRpcProvider(rpcUrl: string): JsonRpcProvider {
+  const request = new FetchRequest(rpcUrl);
+  request.timeout = RPC_REQUEST_TIMEOUT_MS;
+  return new JsonRpcProvider(request);
+}
 
 export type ChainProperty = {
   owner: string;
@@ -14,6 +22,38 @@ export type ChainProperty = {
 
 export type ConfirmedProperty = ChainProperty & { propertyId: string; transactionHash: string; ownerAddress: string };
 export type NftAssociation = { tokenId: string; ownerAddress: string; metadataURI: string };
+
+export type BlockchainHealth = {
+  rpc: 'connected' | 'unavailable';
+  chain: 'correct' | 'mismatch' | 'unavailable';
+  contract: 'deployed' | 'not_configured' | 'not_found' | 'unavailable';
+  abi: 'available' | 'invalid' | 'unavailable';
+};
+
+/** Read-only readiness probe. It reports statuses only and never returns addresses or RPC details. */
+export async function checkBlockchainHealth(config: { rpcUrl: string; chainId: bigint; contractAddress: string; abiPath: string }): Promise<BlockchainHealth> {
+  const result: BlockchainHealth = {
+    rpc: 'unavailable', chain: 'unavailable',
+    contract: config.contractAddress ? 'unavailable' : 'not_configured', abi: 'unavailable',
+  };
+  let provider: JsonRpcProvider | undefined;
+  try {
+    provider = createRpcProvider(config.rpcUrl);
+    const network = await provider.getNetwork();
+    result.rpc = 'connected';
+    result.chain = network.chainId === config.chainId ? 'correct' : 'mismatch';
+    if (result.chain === 'correct' && /^0x[0-9a-f]{40}$/i.test(config.contractAddress) && !/^0x0{40}$/i.test(config.contractAddress)) {
+      const code = await provider.getCode(getAddress(config.contractAddress));
+      result.contract = code === '0x' ? 'not_found' : 'deployed';
+    }
+  } catch { /* Status-only response; detailed RPC errors stay in server logs, never health output. */ }
+  try {
+    const artifact = JSON.parse(await readFile(config.abiPath, 'utf8')) as { abi?: unknown };
+    result.abi = Array.isArray(artifact.abi) && artifact.abi.length > 0 ? 'available' : 'invalid';
+  } catch { result.abi = 'unavailable'; }
+  await provider?.destroy();
+  return result;
+}
 
 export type ChainAdapter = {
   getPropertyCount(): Promise<bigint>;
@@ -31,7 +71,7 @@ export class EthersChainService implements ChainAdapter {
     if (!/^0x[0-9a-f]{40}$/i.test(contractAddress) || /^0x0{40}$/i.test(contractAddress)) {
       throw new Error('CONTRACT_ADDRESS must be a deployed non-zero contract address.');
     }
-    this.provider = new JsonRpcProvider(rpcUrl);
+    this.provider = createRpcProvider(rpcUrl);
     this.contractAddress = getAddress(contractAddress);
     this.abiPath = abiPath;
     this.artifactPromise = readFile(abiPath, 'utf8');

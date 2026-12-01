@@ -1,6 +1,7 @@
 import { formatEther } from 'ethers'
 import { api, ApiError, uploadUrl } from './apiService.js'
-import { getReadContract, getWriteContract } from './contractService.js'
+import { getReadContract } from './contractService.js'
+import { executeContractTransaction } from './transactionService.js'
 
 const REQUEST_STATUSES = ['Open', 'Accepted', 'Rejected', 'Withdrawn']
 const AGREEMENT_STATUSES = ['Pending', 'Active', 'Completed', 'Cancelled']
@@ -247,12 +248,7 @@ export async function mapAgreement(raw, contract = getReadContract(), property) 
   }
 }
 
-export async function sendTransaction(method, args = [], overrides) {
-  const contract = await getWriteContract()
-  return overrides === undefined ? contract[method](...args) : contract[method](...args, overrides)
-}
-
-export async function submitPropertyDraft({ operation, propertyId, metadata, onSubmitted }) {
+export async function submitPropertyDraft({ operation, propertyId, metadata, onSubmitted, onState }) {
   const draft = await api.createDraft(operation, metadata, propertyId)
   const input = draft.propertyInput
   const args = [{
@@ -262,10 +258,12 @@ export async function submitPropertyDraft({ operation, propertyId, metadata, onS
     metadataHash: input.metadataHash,
     metadataURI: input.metadataURI,
   }]
-  const tx = await sendTransaction(operation === 'create' ? 'registerProperty' : 'updateProperty', operation === 'create' ? args : [BigInt(propertyId), ...args])
-  onSubmitted?.(tx.hash, draft)
-  const receipt = await tx.wait()
-  if (receipt.status !== 1) throw new Error(`Blockchain transaction failed: ${tx.hash}`)
+  const { transaction: tx } = await executeContractTransaction(
+    operation === 'create' ? 'registerProperty' : 'updateProperty',
+    operation === 'create' ? args : [BigInt(propertyId), ...args],
+    undefined,
+    { onState, onSubmitted: (transaction) => onSubmitted?.(transaction.hash, draft) },
+  )
   try {
     const confirmation = await api.confirmDraft(draft.draftId, tx.hash)
     return { draft, propertyId: confirmation.propertyId, txHash: tx.hash, synced: true }
